@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Verify OTP — Nexus Jobs</title>
+  <meta name="description" content="Enter your one-time password to complete sign-in to Nexus Jobs."/>
+  <link rel="stylesheet" th:href="@{/css/main.css}"/>
+  <link rel="stylesheet" th:href="@{/css/animations.css}"/>
+  <style>
+    .auth-page{min-height:100vh;display:grid;grid-template-columns:1fr 1fr;background:var(--bg-0)}
+    .auth-left{display:flex;align-items:center;justify-content:center;padding:48px;position:relative;overflow:hidden}
+    .auth-left-bg{position:absolute;inset:0;background:radial-gradient(ellipse at 30% 50%,rgba(0,212,170,.18),transparent 60%),radial-gradient(ellipse at 70% 20%,rgba(108,99,255,.12),transparent 50%)}
+    .auth-left-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);background-size:50px 50px}
+    .auth-left-content{position:relative;z-index:2;max-width:440px;width:100%}
+    .auth-logo{display:flex;align-items:center;gap:10px;font-family:'Space Grotesk',sans-serif;font-weight:800;font-size:1.4rem;margin-bottom:40px;text-decoration:none;color:var(--text-primary)}
+    .auth-logo-icon{width:40px;height:40px;background:linear-gradient(135deg,var(--primary),var(--accent));border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.1rem}
+    .auth-logo span{color:var(--accent)}
+    .shield-icon{width:72px;height:72px;margin:0 auto 24px;background:linear-gradient(135deg,rgba(0,212,170,.2),rgba(108,99,255,.2));border:2px solid rgba(0,212,170,.4);border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:2rem;animation:pulse-shield 2.5s ease-in-out infinite}
+    @keyframes pulse-shield{0%,100%{box-shadow:0 0 0 0 rgba(0,212,170,.3)}50%{box-shadow:0 0 0 12px rgba(0,212,170,.0)}}
+    .otp-heading{text-align:center;margin-bottom:6px;font-size:1.75rem;font-weight:800}
+    .otp-sub{text-align:center;color:var(--text-secondary);font-size:.9rem;margin-bottom:8px}
+    .otp-email-chip{display:inline-flex;align-items:center;gap:6px;background:rgba(108,99,255,.12);border:1px solid rgba(108,99,255,.3);border-radius:20px;padding:5px 14px;font-size:.82rem;color:var(--primary-light);font-weight:600;margin-bottom:28px}
+    /* 6-digit boxes */
+    .otp-inputs{display:flex;gap:10px;justify-content:center;margin-bottom:8px}
+    .otp-digit{width:52px;height:64px;background:rgba(255,255,255,.04);border:2px solid var(--glass-border);border-radius:12px;text-align:center;font-size:1.6rem;font-weight:800;color:var(--text-primary);font-family:monospace;caret-color:var(--accent);transition:border-color .2s,box-shadow .2s;outline:none}
+    .otp-digit:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,212,170,.15)}
+    .otp-digit.filled{border-color:rgba(108,99,255,.6);background:rgba(108,99,255,.08)}
+    #otpHidden{display:none}
+    /* Timer */
+    .otp-timer{text-align:center;font-size:.82rem;color:var(--text-muted);margin:12px 0 20px}
+    .otp-timer span{font-weight:700;color:var(--accent)}
+    .otp-timer.urgent span{color:#ff6b6b;animation:blink .8s step-start infinite}
+    @keyframes blink{50%{opacity:0}}
+    /* Alerts */
+    .alert-error{background:rgba(255,107,107,.1);border:1px solid rgba(255,107,107,.3);border-radius:var(--radius-md);padding:10px 14px;color:var(--danger);font-size:.85rem;margin-bottom:16px;text-align:center}
+    .alert-success{background:rgba(0,212,170,.1);border:1px solid rgba(0,212,170,.3);border-radius:var(--radius-md);padding:10px 14px;color:var(--accent);font-size:.85rem;margin-bottom:16px;text-align:center}
+    /* Dev banner */
+    .dev-banner{background:linear-gradient(135deg,rgba(255,193,7,.12),rgba(255,152,0,.08));border:2px dashed rgba(255,193,7,.5);border-radius:12px;padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .dev-banner-label{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#ffc107;display:block;margin-bottom:4px}
+    .dev-banner-code{font-size:1.8rem;font-weight:900;font-family:monospace;letter-spacing:10px;color:#fff}
+    .dev-fill-btn{background:rgba(255,193,7,.25);border:1px solid rgba(255,193,7,.6);color:#ffc107;font-weight:700;font-size:.8rem;padding:8px 16px;border-radius:8px;cursor:pointer;transition:background .2s;font-family:inherit;flex-shrink:0}
+    .dev-fill-btn:hover{background:rgba(255,193,7,.4)}
+    /* Submit + actions */
+    .otp-submit{width:100%;margin-top:4px}
+    .otp-actions{display:flex;align-items:center;justify-content:space-between;margin-top:20px;font-size:.84rem}
+    .otp-resend{color:var(--primary-light);font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:5px;transition:color .2s}
+    .otp-resend:hover{color:var(--accent)}
+    .otp-back{color:var(--text-muted);text-decoration:none;font-size:.82rem;transition:color .2s}
+    .otp-back:hover{color:var(--text-secondary)}
+    /* Right panel */
+    .auth-right{background:linear-gradient(135deg,rgba(0,212,170,.1) 0%,rgba(108,99,255,.08) 100%);border-left:1px solid var(--glass-border);display:flex;align-items:center;justify-content:center;padding:48px;position:relative;overflow:hidden}
+    .auth-right-content{text-align:center;max-width:360px;position:relative;z-index:2}
+    .auth-right h2{font-size:1.7rem;font-weight:800;margin-bottom:16px}
+    .auth-right p{color:var(--text-secondary);font-size:.9rem}
+    .steps{display:flex;flex-direction:column;gap:0;margin-top:32px;text-align:left}
+    .step{display:flex;gap:16px;align-items:flex-start;position:relative;padding-bottom:28px}
+    .step:last-child{padding-bottom:0}
+    .step:not(:last-child)::after{content:'';position:absolute;left:18px;top:38px;bottom:0;width:2px;background:linear-gradient(to bottom,rgba(108,99,255,.4),transparent)}
+    .step-num{width:36px;height:36px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.85rem;background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff}
+    .step-text h4{font-size:.88rem;font-weight:700;margin-bottom:2px}
+    .step-text p{font-size:.8rem;color:var(--text-secondary);margin:0}
+    @media(max-width:900px){.auth-page{grid-template-columns:1fr}.auth-right{display:none}.auth-left{padding:32px 20px}}
+  </style>
+</head>
+<body>
+<div class="auth-page">
+  <div class="auth-left">
+    <div class="auth-left-bg"></div>
+    <div class="auth-left-grid"></div>
+    <div class="auth-left-content animate-up">
+
+      <a th:href="@{/}" class="auth-logo">
+        <div class="auth-logo-icon">⚡</div>
+        Nexus<span>Jobs</span>
+      </a>
+
+      <div class="shield-icon">🔐</div>
+      <h1 class="otp-heading">Verify Your Identity</h1>
+      <p class="otp-sub">We sent a 6-digit code to</p>
+      <div style="text-align:center;margin-bottom:24px">
+        <span class="otp-email-chip">📧 <span th:text="${maskedEmail}">e***@example.com</span></span>
+      </div>
+
+      <!--/* Dev-mode banner — hidden span holds OTP value safely */-->
+      <div th:if="${devOtp}" class="dev-banner" id="devBanner">
+        <div>
+          <span class="dev-banner-label">🛠 Dev Mode — Your OTP</span>
+          <!--/* Store OTP in a plain th:text span — no attribute expressions */-->
+          <span class="dev-banner-code" id="devOtpValue" th:text="${devOtp}">000000</span>
+        </div>
+        <button type="button" class="dev-fill-btn" id="devFillBtn">⚡ Auto-fill</button>
+      </div>
+
+      <!-- Flash messages -->
+      <div th:if="${otpError}" class="alert-error" th:text="${otpError}"></div>
+      <div th:if="${otpMsg}"   class="alert-success" th:text="${otpMsg}"></div>
+
+      <!-- OTP Form -->
+      <form id="otpForm" th:action="@{/verify-otp}" method="post">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+        <input type="hidden" name="otp" id="otpHidden"/>
+
+        <div class="otp-inputs" id="otpInputs">
+          <input class="otp-digit" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" id="d0" autocomplete="one-time-code"/>
+          <input class="otp-digit" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" id="d1"/>
+          <input class="otp-digit" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" id="d2"/>
+          <input class="otp-digit" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" id="d3"/>
+          <input class="otp-digit" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" id="d4"/>
+          <input class="otp-digit" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" id="d5"/>
+        </div>
+
+        <div class="otp-timer" id="timerDiv">
+          Code expires in <span id="timerDisplay">5:00</span>
+        </div>
+
+        <button class="btn btn-primary w-full btn-lg otp-submit" type="submit" id="verifyBtn" disabled>
+          Verify &amp; Sign In →
+        </button>
+      </form>
+
+      <div class="otp-actions">
+        <a th:href="@{/resend-otp}" class="otp-resend" id="resendLink">🔄 Resend OTP</a>
+        <a th:href="@{/login}" class="otp-back">← Back to Login</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right panel -->
+  <div class="auth-right">
+    <div class="auth-right-content">
+      <h2>Two-Factor<br/>Authentication 🛡️</h2>
+      <p>Your account security matters. Here's how the OTP login works:</p>
+      <div class="steps">
+        <div class="step animate-up-1">
+          <div class="step-num">1</div>
+          <div class="step-text"><h4>Enter Password</h4><p>Your password was verified in the previous step.</p></div>
+        </div>
+        <div class="step animate-up-2">
+          <div class="step-num">2</div>
+          <div class="step-text"><h4>Receive OTP</h4><p>A unique 6-digit code was just emailed to your registered address.</p></div>
+        </div>
+        <div class="step animate-up-3">
+          <div class="step-num">3</div>
+          <div class="step-text"><h4>Enter Code</h4><p>Type the code above. It's valid for 5 minutes and can only be used once.</p></div>
+        </div>
+        <div class="step animate-up-3">
+          <div class="step-num">4</div>
+          <div class="step-text"><h4>Access Granted 🎉</h4><p>You're securely signed in and redirected to your dashboard.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const digits    = Array.from(document.querySelectorAll('.otp-digit'));
+  const hidden    = document.getElementById('otpHidden');
+  const verifyBtn = document.getElementById('verifyBtn');
+
+  function updateHidden() {
+    const val = digits.map(d => d.value).join('');
+    hidden.value = val;
+    verifyBtn.disabled = val.length < 6;
+    digits.forEach(d => d.classList.toggle('filled', d.value !== ''));
+  }
+
+  digits.forEach((el, idx) => {
+    el.addEventListener('input', e => {
+      el.value = el.value.replace(/\D/, '');
+      if (el.value && idx < 5) digits[idx + 1].focus();
+      updateHidden();
+    });
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Backspace' && !el.value && idx > 0) {
+        digits[idx - 1].focus();
+        digits[idx - 1].value = '';
+        updateHidden();
+      }
+    });
+    el.addEventListener('paste', e => {
+      e.preventDefault();
+      const pasted = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '');
+      pasted.split('').forEach((ch, i) => { if (digits[i]) digits[i].value = ch; });
+      digits[Math.min(pasted.length, 5)].focus();
+      updateHidden();
+    });
+  });
+
+  digits[0].focus();
+
+  document.getElementById('otpForm').addEventListener('submit', () => {
+    hidden.value = digits.map(d => d.value).join('');
+  });
+
+  // Countdown timer
+  let seconds = 300;
+  const timerDisplay = document.getElementById('timerDisplay');
+  const timerDiv     = document.getElementById('timerDiv');
+
+  function tick() {
+    if (seconds <= 0) {
+      timerDiv.classList.add('urgent');
+      timerDiv.innerHTML = '<span>OTP expired</span> — please resend.';
+      verifyBtn.disabled = true;
+      return;
+    }
+    if (seconds <= 30) timerDiv.classList.add('urgent');
+    const m = Math.floor(seconds / 60);
+    const s = String(seconds % 60).padStart(2, '0');
+    timerDisplay.textContent = m + ':' + s;
+    seconds--;
+    setTimeout(tick, 1000);
+  }
+  tick();
+
+  // Dev-mode auto-fill — reads OTP from the text of #devOtpValue span (safe, no attr parsing)
+  const devFillBtn  = document.getElementById('devFillBtn');
+  const devOtpSpan  = document.getElementById('devOtpValue');
+  const devBanner   = document.getElementById('devBanner');
+
+  if (devFillBtn && devOtpSpan) {
+    devFillBtn.addEventListener('click', () => {
+      const code = devOtpSpan.textContent.trim();
+      code.split('').forEach((ch, i) => { if (digits[i]) digits[i].value = ch; });
+      updateHidden();
+      if (devBanner) {
+        devBanner.style.borderColor = 'rgba(0,212,170,.8)';
+        setTimeout(() => { devBanner.style.borderColor = 'rgba(255,193,7,.5)'; }, 700);
+      }
+      digits[5].focus();
+    });
+  }
+</script>
+</body>
+</html>
